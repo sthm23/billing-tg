@@ -220,7 +220,7 @@ a {
   font-size: 20px;
   color: var(--text);
   background: var(--bg2);
-  border: 0;
+  border: 1px solid color-mix(in srgb, var(--hint) 45%, transparent);
   border-radius: 50%;
 }
 .stepper button:disabled {

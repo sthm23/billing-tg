@@ -76,7 +76,7 @@ export function ProductPage() {
       )}
       <div className="details">
         <h1>{p.name}</h1>
-        {(p.brand || p.category) && <div className="hint">{[p.brand, p.category].filter(Boolean).join(' · ')}</div>}
+        {(p.brand || p.category) && <div className="hint">{[p.brand, p.category && localName(lang, p.category.name, p.category.nameUz)].filter(Boolean).join(' · ')}</div>}
         {p.description && <p className="description">{p.description}</p>}
 
         <h2>{t('chooseVariant')}</h2>
