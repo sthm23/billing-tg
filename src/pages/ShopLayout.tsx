@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Outlet, useParams } from 'react-router-dom'
+import { Navigate, Outlet, useLocation, useParams } from 'react-router-dom'
 import { Empty, ErrorState, Loading } from '../components/Status'
 import { shopApi } from '../lib/api'
 import { errorMessage } from '../lib/errors'
@@ -10,6 +10,7 @@ import { initData } from '../lib/telegram'
 export function ShopLayout() {
   const t = useT()
   const { slug = '' } = useParams<{ slug: string }>()
+  const { pathname } = useLocation()
   const shop = useQuery({
     queryKey: ['shop', slug],
     queryFn: () => shopApi.shop(slug),
@@ -26,6 +27,10 @@ export function ShopLayout() {
   }
   if (shop.isPending) return <Loading />
   if (shop.isError) return <ErrorState text={errorMessage(t, shop.error)} onRetry={() => void shop.refetch()} />
+  // A rental-only store opens straight in the rental catalog
+  if (!shop.data.salesEnabled && shop.data.rentalEnabled && pathname.replace(/\/$/, '') === `/${slug}`) {
+    return <Navigate to={`/${slug}/rent`} replace />
+  }
   return <Outlet context={shop.data} />
 }
 

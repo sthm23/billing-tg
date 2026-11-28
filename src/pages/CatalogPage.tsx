@@ -2,6 +2,7 @@ import { useInfiniteQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ActionBar } from '../components/ActionBar'
+import { ModeTabs } from '../components/ModeTabs'
 import { Empty, ErrorState, Loading } from '../components/Status'
 import { shopApi } from '../lib/api'
 import { useCart } from '../lib/cart'
@@ -56,6 +57,7 @@ export function CatalogPage() {
     <div className="page">
       <header className="header">
         <h1>{shop.name}</h1>
+        <ModeTabs />
         <input
           className="input"
           type="search"

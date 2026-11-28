@@ -8,6 +8,18 @@ Backend contract and business rules: `billing/docs/telegram-shop/PLAN.md` (monor
 API: `docs/api-map.md` → Telegram Shop Module. The app only calls `/api/public/tg/:slug/*`
 with `Authorization: tma <initData>`; the store is taken from the slug, prices and stock from the server.
 
+## Features
+
+- **Buy** (`/:slug`, cart `cart:<slug>`) and **Rent** («Аренда») modes. `ModeTabs` «Купить / Аренда» appear only if the store has both
+  (`Shop.salesEnabled` / `rentalEnabled`); a rental-only store is redirected from `/:slug` to `/:slug/rent`.
+- Routes: `/:slug` catalog · `/:slug/p/:id` · `/:slug/cart` · `/:slug/rent` (rental catalog) · `/:slug/rent/p/:id` (rental card) ·
+  `/:slug/rent/cart` (rental cart, `CartPage mode="rent"`).
+- Rental: `PeriodPicker` (two date fields, min today; the server validates the period and returns the priced `days`). The period is kept
+  per shop on the device (`rentperiod:<slug>`, dropped when the start has passed). The rental cart is separate (`rentcart:<slug>`) and its
+  lines hold the server's per-period price, so **changing the dates empties it**. Items busy on the dates cannot be added. The request is
+  sent with `kind: 'RENTAL'`, `startDate`, `endDate`; the salon confirms and takes prepayment/deposit in the store.
+  Not in v1: occupancy calendar and «nearest free date» (`/calendar` exists in the API, unused here).
+
 ## Stack
 
 Vite · React 19 · TypeScript · react-router-dom · TanStack Query · official `telegram-web-app.js`.
