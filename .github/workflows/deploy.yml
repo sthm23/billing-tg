@@ -1,0 +1,101 @@
+name: Deploy Mini App
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**/*.md'
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-miniapp-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          # Must match the npm major that wrote package-lock.json (Node 24 → npm 11).
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+      - run: npm run lint
+      # No VITE_API_URL / VITE_DEV_INIT_DATA here: the release build uses the same-origin `/api`.
+      - run: npm run build
+
+      - name: Check build output
+        run: |
+          [[ -f dist/index.html ]] || { echo "::error::dist/index.html is missing"; exit 1; }
+          grep -q 'telegram-web-app.js' dist/index.html || { echo "::error::Telegram SDK script is missing in index.html"; exit 1; }
+          tar -czf miniapp-dist.tgz -C dist .
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: miniapp-dist
+          path: miniapp-dist.tgz
+          retention-days: 7
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: deploy.sh
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: miniapp-dist
+
+      - name: Configure SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          # Strip Windows line endings: a key copied from Windows (CRLF) fails with "error in libcrypto".
+          printf '%s\n' "$SSH_PRIVATE_KEY" | tr -d '\r' > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          if ! ssh-keygen -y -f ~/.ssh/deploy_key > /dev/null; then
+            echo "::error::SSH_PRIVATE_KEY secret is not a valid unencrypted private key"
+            exit 1
+          fi
+          printf '%s\n' "$SSH_KNOWN_HOSTS" | tr -d '\r' > ~/.ssh/known_hosts
+          if ! ssh-keygen -lf ~/.ssh/known_hosts; then
+            echo "::error::SSH_KNOWN_HOSTS secret is empty or invalid (paste ssh-keyscan output)"
+            exit 1
+          fi
+
+      - name: Upload build and switch
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT || '22' }}
+        run: |
+          SSH=(ssh -i ~/.ssh/deploy_key -p "$SSH_PORT" -o BatchMode=yes "$SSH_USER@$SSH_HOST")
+          "${SSH[@]}" 'cat > /var/www/billing-tg/release.tgz' < miniapp-dist.tgz
+          # CRLF would break bash on the server if the file was committed from Windows.
+          tr -d '\r' < deploy.sh | "${SSH[@]}" 'bash -s'
+
+      - name: Smoke check
+        run: |
+          body=$(curl -fsS https://shop.sthm23.uz/) || { echo "::error::https://shop.sthm23.uz/ is not reachable"; exit 1; }
+          grep -q 'telegram-web-app.js' <<< "$body" || { echo "::error::https://shop.sthm23.uz/ does not serve the Mini App"; exit 1; }
+          # A deep link must fall back to index.html (SPA), or Telegram opens a 404 for /<slug>.
+          body=$(curl -fsS https://shop.sthm23.uz/smoke-check-slug) || { echo "::error::SPA fallback is not configured"; exit 1; }
+          grep -q 'telegram-web-app.js' <<< "$body" || { echo "::error::SPA fallback does not return index.html"; exit 1; }
+          # The shop API must reach the backend through the proxy: without the Authorization header the
+          # guard answers 401 before any database access — never 200 (that would be the SPA fallback)
+          # and never 502 (backend down / wrong port).
+          code=$(curl -s -o /dev/null -w '%{http_code}' https://shop.sthm23.uz/api/public/tg/smoke-check-slug/shop)
+          [[ "$code" == "401" ]] || { echo "::error::/api/public/tg/... answered HTTP $code (expected 401 from the backend)"; exit 1; }

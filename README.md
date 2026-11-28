@@ -1,78 +1,50 @@
-# React + TypeScript + Vite
+# billing-tg — Telegram Mini App for STHM shops
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+One shared React Mini App for every store that has the paid «Telegram-магазин» service. A store's bot
+opens `https://shop.sthm23.uz/<slug>`; the app shows that store's catalog, a cart and a request form.
+Payment happens in the store; the request reaches the store's staff in the STHM mobile app.
 
-Currently, two official plugins are available:
+Backend contract and business rules: `billing/docs/telegram-shop/PLAN.md` (monorepo `sthm23`),
+API: `docs/api-map.md` → Telegram Shop Module. The app only calls `/api/public/tg/:slug/*`
+with `Authorization: tma <initData>`; the store is taken from the slug, prices and stock from the server.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Stack
 
-## React Compiler
+Vite · React 19 · TypeScript · react-router-dom · TanStack Query · official `telegram-web-app.js`.
 
-The React Compiler is enabled on this template. See [this documentation](https://react.dev/learn/react-compiler) for more information.
+## Develop
 
-Note: This will impact Vite dev & build performances.
-You can also try [the experimental native React Compiler support in plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react/README.md#rust-react-compiler) by using `compiler: true` in the plugin options instead of using the Babel plugin.
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```bash
+npm install --registry=https://registry.npmjs.org/   # the global npmrc may point to a private registry
+npm run dev      # dev server, proxies /api to http://localhost:4000
+npm run lint
+npm run build
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+Outside Telegram there is no `initData`, so the app shows «Откройте магазин из Telegram». To work in a
+plain browser, copy a real `initData` string from a Telegram client into `.env.local`
+(`VITE_DEV_INIT_DATA=...`, see `.env.example`; it expires after 24 h) and open `http://localhost:5173/<slug>`.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## Deploy
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+`https://shop.sthm23.uz` is served by nginx on the same server as the API (static files + a proxy for the
+public shop API only). Push to `main` → `.github/workflows/deploy.yml` builds in GitHub Actions, uploads
+`dist` to `/var/www/billing-tg/release.tgz` and pipes `deploy.sh` into `ssh … bash -s`
+(unpack → `dist-next` → swap, previous build in `dist-prev`), then smoke-checks the site, the SPA fallback
+and the proxy to the backend.
 
-```
+### One-time setup
+
+1. **DNS**: `shop.sthm23.uz` → the server (done).
+2. **Server folder**: `sudo mkdir -p /var/www/billing-tg && sudo chown <deploy-user>: /var/www/billing-tg`.
+3. **nginx + HTTPS** (Telegram requires HTTPS): install `deploy/nginx-shop.sthm23.uz.conf`
+   (commands are in the file header; check the backend port against `billing/.env`).
+4. **GitHub**: in this repository create the `production` environment and the same secrets as in
+   `billing-mobile`: `SSH_PRIVATE_KEY`, `SSH_KNOWN_HOSTS`, `SSH_HOST`, `SSH_USER` (and `SSH_PORT` if not 22).
+5. **Backend env** on the server (`billing/.env`), then `pm2 restart billing-app --update-env`:
+   `TELEGRAM_TOKEN_KEY`, `TELEGRAM_WEBHOOK_BASE_URL=https://sthm23.uz`,
+   `TELEGRAM_MINIAPP_URL=https://shop.sthm23.uz`.
+6. **Bots connected before these variables were set** must be re-saved in the app
+   (Profile → Telegram-магазин → change token/address), otherwise their webhook and menu button keep the old URLs.
+
+Rollback: `cd /var/www/billing-tg && mv dist dist-next && mv dist-prev dist`.
