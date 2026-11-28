@@ -12,4 +12,8 @@ export default defineConfig({
     react(),
     babel({ presets: [reactCompilerPreset()] })
   ],
+  server: {
+    // Local development: the Mini App calls /api on its own origin, like in production.
+    proxy: { '/api': 'http://localhost:4000' },
+  },
 })
