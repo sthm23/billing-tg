@@ -1,5 +1,13 @@
 import { initData } from './telegram'
-import type { CreatedRequest, CreateRequestBody, ProductDetails, ProductPage, Shop } from './types'
+import type {
+  CreatedRequest,
+  CreateRequestBody,
+  ProductDetails,
+  ProductPage,
+  RentalProductDetails,
+  RentalProductPage,
+  Shop,
+} from './types'
 
 // In production the Mini App and the API share one origin (nginx proxies /api).
 const API_URL: string = import.meta.env.VITE_API_URL ?? '/api'
@@ -53,6 +61,19 @@ export interface ProductQuery {
   pageSize: number
 }
 
+export interface RentalQuery extends ProductQuery {
+  startDate?: string
+  endDate?: string
+}
+
+function rentalParams(q: { startDate?: string; endDate?: string }, params = new URLSearchParams()): URLSearchParams {
+  if (q.startDate && q.endDate) {
+    params.set('startDate', q.startDate)
+    params.set('endDate', q.endDate)
+  }
+  return params
+}
+
 export const shopApi = {
   shop: (slug: string) => request<Shop>(slug, '/shop'),
 
@@ -64,6 +85,19 @@ export const shopApi = {
   },
 
   product: (slug: string, id: string) => request<ProductDetails>(slug, `/products/${encodeURIComponent(id)}`),
+
+  rentalProducts: (slug: string, q: RentalQuery) => {
+    const params = rentalParams(q, new URLSearchParams({ currentPage: String(q.currentPage), pageSize: String(q.pageSize) }))
+    if (q.search) params.set('search', q.search)
+    if (q.categoryId) params.set('categoryId', q.categoryId)
+    return request<RentalProductPage>(slug, `/rental/products?${params}`)
+  },
+
+  rentalProduct: (slug: string, id: string, period: { startDate?: string; endDate?: string }) => {
+    const params = rentalParams(period)
+    const query = params.toString()
+    return request<RentalProductDetails>(slug, `/rental/products/${encodeURIComponent(id)}${query ? `?${query}` : ''}`)
+  },
 
   createRequest: (slug: string, body: CreateRequestBody) =>
     request<CreatedRequest>(slug, '/orders', { method: 'POST', body: JSON.stringify(body) }),

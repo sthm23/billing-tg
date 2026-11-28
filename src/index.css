@@ -347,3 +347,25 @@ textarea.input {
     transform: rotate(360deg);
   }
 }
+
+/* Rental period (two date fields) */
+.period {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.period-fields {
+  display: flex;
+  gap: 8px;
+}
+
+.period-fields label {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--hint);
+}

@@ -10,5 +10,7 @@ export function errorMessage(t: TFn, error: unknown): string {
   if (error.status === 404) return t('notFound')
   if (error.status === 429) return error.code === 'TOO_MANY_PENDING_REQUESTS' ? t('tooMany') : t('tooFast')
   if (error.code === 'ITEMS_UNAVAILABLE') return t('itemsGone')
+  if (error.code === 'INVALID_RENTAL_PERIOD') return t('badPeriod')
+  if (error.code === 'RENTAL_DISABLED') return t('unavailable')
   return t('genericError')
 }

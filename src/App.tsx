@@ -6,6 +6,8 @@ import { detectLang } from './lib/telegram'
 import { CartPage } from './pages/CartPage'
 import { CatalogPage } from './pages/CatalogPage'
 import { ProductPage } from './pages/ProductPage'
+import { RentCatalogPage } from './pages/RentCatalogPage'
+import { RentProductPage } from './pages/RentProductPage'
 import { NoShop, ShopLayout } from './pages/ShopLayout'
 
 const queryClient = new QueryClient({
@@ -30,6 +32,9 @@ export default function App() {
               <Route index element={<CatalogPage />} />
               <Route path="p/:id" element={<ProductPage />} />
               <Route path="cart" element={<CartPage />} />
+              <Route path="rent" element={<RentCatalogPage />} />
+              <Route path="rent/p/:id" element={<RentProductPage />} />
+              <Route path="rent/cart" element={<CartPage mode="rent" />} />
             </Route>
             <Route path="*" element={<NoShop />} />
           </Routes>
