@@ -26,7 +26,7 @@ export interface ProductListItem {
   id: string
   name: string
   brand: string | null
-  category: string | null
+  category: { name: string; nameUz: string | null; nameEn: string | null } | null
   imageUrl: string | null
   priceFrom: string | null
   priceTo: string | null
@@ -62,7 +62,7 @@ export interface ProductDetails {
   id: string
   name: string
   brand: string | null
-  category: string | null
+  category: { name: string; nameUz: string | null; nameEn: string | null } | null
   description: string | null
   images: string[]
   variants: ProductVariant[]
